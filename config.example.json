@@ -1,0 +1,23 @@
+{
+  "tick_seconds": 5.0,
+  "max_session_files": 15,
+  "max_file_mb": 15,
+  "mutex_name": "Local\\WinNetBlackboxLogger",
+  "tcp_probes": {
+    "gw": ["192.168.0.1", 80],
+    "dns": ["1.1.1.1", 443],
+    "local_app": ["127.0.0.1", 8080]
+  },
+  "watched_processes": [
+    { "tag": "PY", "exe": "python.exe" },
+    { "tag": "PWSH", "exe": "powershell.exe" }
+  ],
+  "watched_ports": [8080],
+  "tail_logs": [
+    {
+      "tag": "APP",
+      "path": "",
+      "keywords": ["error", "fatal", "timeout", "disconnect"]
+    }
+  ]
+}
