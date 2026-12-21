@@ -1,50 +1,75 @@
-# win-net-telegram-watchdog
+[README_SETUP.txt](https://github.com/user-attachments/files/36632606/README_SETUP.txt)
+====================================================================
+ZAPRET XD 2.0.3 (ядро zapret2 v1.0.9) + YOUTUBE WATCHDOG v7 + AUTO-VPN 1.0.9
+====================================================================
+Репозиторий обновлений: https://github.com/Anzhin/win-net-telegram-watchdog
 
-Набор лёгких утилит для Windows-хоста: автоматическое определение реального внешнего IPv4-адреса после старта/перезагрузки с доставкой в Telegram (включая резервный канал через Google Apps Script) и «чёрный ящик» сетевой и системной телеметрии.
+0. АРХИТЕКТУРА (3 ЭШЕЛОНА)
+--------------------------------------------------------------------
+1) zapret2 (bin\winws2.exe + lua\) + режим "YouTube WS" — пробивает
+   TLS/QUIC-рукопожатие с googlevideo.com прямо со старта соединения.
+2) YouTube Watchdog v7 (yt_watchdog.exe) — следит за потоками браузера
+   во время просмотра: сбрасывает задушенные ТСПУ потоки (шейпер) и
+   отправляет мёртвые IP в карантин на 5 минут. Трафик моста/VPN и
+   других программ не трогает.
+3) YouTube VPN Bridge (yt_vpn_proxy.exe + расширение yt_auto_vpn_ext) —
+   необязательный резерв: переводит вкладку в VPN, только если ролик
+   недоступен ни по одному российскому маршруту.
 
-## Зачем это нужно
+1. УСТАНОВКА / ОБНОВЛЕНИЕ
+--------------------------------------------------------------------
+Самый простой способ — запустить "zapret xd.exe":
+ - установщик сам найдёт уже установленную копию (по службе zapret
+   или задачам планировщика) и предложит "Обновить";
+ - ваши списки (*-user.txt), флаги utils\*.enabled, режим YouTube WS,
+   режим IPSet и собственные .bat НЕ перезаписываются;
+ - при переходе с версии 1.x служба zapret автоматически
+   перерегистрируется с winws.exe на winws2.exe, старый winws.exe
+   удаляется.
 
-1. **Проблема динамического IP и запуска до входа в систему:** после перезагрузки ПК или сброса роутера внешний IP может смениться, а доступ к API мессенджера бывает временно недоступен.
-2. **Проблема «тихих» сетевых зависаний:** стандартные логи часто не показывают, что именно деградировало — шлюз, внешний канал, пул сокетов или нехватка системных ресурсов (RAM / Kernel Nonpaged Pool / handles).
+Ручная установка: распаковать папку, запустить "service.bat" от
+Администратора -> "1. Install Service" -> выбрать "general xd.bat"
+(или любую general*.bat; при проблемах — "13. Run Tests").
 
-## Состав проекта
+2. НАСТРОЙКИ В service.bat
+--------------------------------------------------------------------
+ 7. YouTube WS        — режим пробития googlevideo через wssize_fixer
+                        (по умолчанию ws-disorder, scale=1). Если 4K
+                        с зарубежного сервера упирается в скорость —
+                        попробуйте ws-disorder-s2 (scale=2) или
+                        ws-disorder2/ws-fake/disabled, затем
+                        "1. Reinstall Service".
+ 14. YouTube Watchdog — "2. Enable with zapret" (Python не нужен).
+ 15. Restart Services — перезапуск zapret + сторожа + моста.
+ 16. YouTube VPN Bridge — мост 127.0.0.1:8889 и пункт
+                        "6. Physical NIC Filter".
+ 17. Export Debug Report — один файл yt_full_debug_report.txt для
+                        разбора проблем.
+ 11. Check for Updates — проверка новой версии в репозитории
+                        Anzhin/win-net-telegram-watchdog; при наличии
+                        .exe в релизе можно скачать и запустить
+                        обновление в 1 клик.
 
-- `send_ip.ps1` — PowerShell-скрипт получения публичного IPv4:
-  - сначала запрашивает внешний адрес напрямую у локального шлюза по **UPnP SOAP (`WANIPConnection:1#GetExternalIPAddress`)** без DNS-запросов, затем проверяет резервные HTTP-сервисы (`icanhazip.com`, `ident.me`, `api.ipify.org`), отсеивая приватные/CGNAT-диапазоны (`Test-IsPublicIPv4`);
-  - доставляет IP в **Telegram Bot API** через `curl.exe`, а при недоступности прямого канала через заданное окно ожидания переключается на резервный **Google Apps Script Relay**.
-- `google_relay.gs` — компактный обработчик `doGet(e)` для Google Apps Script (`UrlFetchApp.fetch`), который пересылает уведомление в Telegram и поддерживает опциональную проверку `RELAY_SECRET`.
-- `blackbox_logger.py` — лёгкий сервис телеметрии на чистом Python 3 (без внешних зависимостей, только стандартная библиотека + **Win32 API через `ctypes`**):
-  - читает системные метрики (`GetTickCount64`, `psapi.GetPerformanceInfo`: RAM %, Kernel Nonpaged Pool MB, HandleCount);
-  - параллельно выполняет неблокирующие TCP-пробы (`ThreadPoolExecutor`) до заданных узлов (`config.json`);
-  - собирает статистику TCP/UDP-сокетов (`netstat -ano` с маскированием внешних IP);
-  - контролирует наличие целевых процессов (`tasklist`) и инкрементально дочитывает указанные лог-файлы с учётом их ротации;
-  - синхронно сбрасывает буфер на диск (`flush` + `os.fsync`) и поддерживает ротацию собственных сессионных логов и режим `--ticks N`.
+3. VPN (AdGuard VPN и аналоги) И СКОРОСТЬ
+--------------------------------------------------------------------
+Если при включённом VPN скорость падает до ~100 кбит/с:
+ - в service.bat -> 16 -> "6. Physical NIC Filter" укажите ifIndex
+   физического адаптера (Ethernet/Wi-Fi) и переустановите службу —
+   winws2.exe перестанет трогать трафик внутри VPN-туннеля;
+ - добавьте подсеть своего VPN-сервера в lists\ipset-exclude-user.txt;
+ - в AdGuard VPN: протокол HTTP/2 вместо QUIC и режим "Выборочно"
+   с добавленным yt_vpn_proxy.exe.
 
-## Стек
+Расширение: chrome://extensions (opera://extensions) -> "Режим
+разработчика" -> "Загрузить распакованное" -> папка yt_auto_vpn_ext.
+После обновления нажмите у расширения кнопку перезагрузки.
 
-- **Python 3** (stdlib: `ctypes` / Win32 API `kernel32` + `psapi`, `concurrent.futures`, `socket`, `subprocess`, `argparse`)
-- **PowerShell** (UPnP SOAP, `Get-NetRoute`, `curl.exe`)
-- **Telegram Bot API** + **Google Apps Script** (`UrlFetchApp`)
-
-## Быстрый старт
-
-1. Скопируйте шаблоны конфигурации:
-   ```powershell
-   copy .env.example .env
-   copy config.example.json config.json
-   ```
-2. Заполните `TG_BOT_TOKEN` и `TG_CHAT_ID` в `.env` (и при необходимости `GOOGLE_RELAY_URL`, развернув `google_relay.gs` как Web App).
-3. Запуск уведомления об IP:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\send_ip.ps1
-   ```
-4. Пробный запуск телеметрии (1 срез и выход):
-   ```powershell
-   py blackbox_logger.py --ticks 1
-   ```
-
-## Пример строки телеметрии (`logs/blackbox/session_*.log`)
-
-```text
-[2026-12-03 22:50:12] up=14820s ram=41.2% np=312.4MB h=94210 | gw=1ms dns=18ms local_app=ERR(10061) | tcp(e=42,sr=0,cw=3,tw=11) udp=28 watched_cli=0 | procs=PY+PWSH-
-```
+4. ПУБЛИКАЦИЯ НОВОЙ ВЕРСИИ (для автора сборки)
+--------------------------------------------------------------------
+1) Поднять LOCAL_VERSION во 2-й строке service.bat (например 2.0.3).
+2) Пересобрать "zapret xd.exe".
+3) В репозитории Anzhin/win-net-telegram-watchdog:
+   - файл .service/version.txt с одной строкой "2.0.3", и/или
+   - Release с тегом 2.0.3 и прикреплённым "zapret xd.exe".
+Клиенты с включённым "6. Auto-Update Check" увидят обновление при
+запуске стратегии, а пункт 11 предложит скачать .exe.
