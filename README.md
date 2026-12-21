@@ -1,5 +1,3 @@
-[README_SETUP.txt](https://github.com/user-attachments/files/36632606/README_SETUP.txt)
-====================================================================
 ZAPRET XD 2.0.3 (ядро zapret2 v1.0.9) + YOUTUBE WATCHDOG v7 + AUTO-VPN 1.0.9
 ====================================================================
 Репозиторий обновлений: https://github.com/Anzhin/win-net-telegram-watchdog
